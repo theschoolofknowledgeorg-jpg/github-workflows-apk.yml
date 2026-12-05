@@ -1,0 +1,98 @@
+name: PayEasy APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Code banao
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/payeasy/app app/src/main/res/drawable
+          cat > settings.gradle <<'E'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          E
+          cat > app/build.gradle <<'E'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'com.payeasy.app'
+            compileSdk 34
+            defaultConfig { applicationId 'com.payeasy.app'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+          }
+          E
+          cat > app/src/main/AndroidManifest.xml <<'E'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="PayEasy" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          E
+          cat > app/src/main/java/com/payeasy/app/MainActivity.java <<'E'
+          package com.payeasy.app;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          public class MainActivity extends Activity {
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              WebView w = new WebView(this);
+              w.getSettings().setJavaScriptEnabled(true);
+              w.getSettings().setDomStorageEnabled(true);
+              setContentView(w);
+              w.loadUrl("file:///android_asset/index.html");
+            }
+          }
+          E
+          cat > app/src/main/res/drawable/logo.xml <<'E'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+            <path android:fillColor="#5B2BE0" android:pathData="M0,0H512V512H0Z"/>
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="56" android:pathData="M150,400V112H278A96,96 0,0 1,278 304H150"/>
+            <path android:strokeColor="#3EE6A8" android:strokeWidth="30" android:pathData="M270,372H380M338,328L382,372L338,416"/>
+          </vector>
+          E
+          cat > app/src/main/assets/index.html <<'E'
+          <!DOCTYPE html>
+          <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <style>body{font:16px sans-serif;margin:0;padding:16px;background:#f4f2fb}
+          .card{background:#5b2be0;color:#fff;padding:20px;border-radius:16px}#bal{font-size:32px}
+          button,input{font:inherit;width:100%;box-sizing:border-box;padding:14px;margin-top:10px;border-radius:10px;border:1px solid #ccc}
+          button{background:#5b2be0;color:#fff;border:0}li{margin-top:8px}</style>
+          <div class="card"><h2>PayEasy</h2><small>TEST MODE: nakli paise</small><div id="bal"></div></div>
+          <input id="note" placeholder="Naam / number / bill">
+          <input id="amt" type="number" placeholder="Raqam">
+          <button onclick="go('Deposit',1)">Deposit</button>
+          <button onclick="go('Send',-1)">Send</button>
+          <button onclick="go('Withdraw',-1)">Withdraw</button>
+          <button onclick="go('Bill',-1)">Bill</button>
+          <button onclick="go('Load',-1)">Mobile Load</button>
+          <p id="msg"></p><h3>History (TEST)</h3><ul id="list"></ul>
+          <script>
+          let s = JSON.parse(localStorage.getItem('pe') || '{"bal":0,"tx":[]}');
+          const $ = id => document.getElementById(id);
+          function draw() {
+            $('bal').textContent = 'Rs ' + s.bal;
+            $('list').replaceChildren(...s.tx.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+          }
+          function go(kind, sign) {
+            const a = Number($('amt').value), n = $('note').value.trim();
+            if (!Number.isInteger(a) || a < 1 || !n) return $('msg').textContent = 'Tafseel aur sahi raqam likhein';
+            if (sign < 0 && a > s.bal) return $('msg').textContent = 'Balance kam hai';
+            s.bal += sign * a;
+            s.tx.unshift(kind + ' | ' + n + ' | Rs ' + a);
+            localStorage.setItem('pe', JSON.stringify(s));
+            $('amt').value = $('note').value = '';
+            $('msg').textContent = 'Ho gaya (test)';
+            draw();
+          }
+          draw();
+          </script>
+          E
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: PayEasy-apk, path: app/build/outputs/apk/debug/app-debug.apk}
