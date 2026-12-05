@@ -1,0 +1,149 @@
+name: PayEasy APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Code banao
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/payeasy/app app/src/main/res/drawable
+          cat > settings.gradle <<'E'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          E
+          cat > app/build.gradle <<'E'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'com.payeasy.app'
+            compileSdk 34
+            defaultConfig { applicationId 'com.payeasy.app'; minSdk 24; targetSdk 34; versionCode 2; versionName '2.0' }
+          }
+          E
+          cat > app/src/main/AndroidManifest.xml <<'E'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="PayEasy" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          E
+          cat > app/src/main/java/com/payeasy/app/MainActivity.java <<'E'
+          package com.payeasy.app;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebView;
+          public class MainActivity extends Activity {
+            private ValueCallback<Uri[]> pick;
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              WebView w = new WebView(this);
+              w.getSettings().setJavaScriptEnabled(true);
+              w.getSettings().setDomStorageEnabled(true);
+              w.setWebChromeClient(new WebChromeClient() {
+                public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                  if (pick != null) pick.onReceiveValue(null);
+                  pick = cb;
+                  startActivityForResult(p.createIntent(), 1);
+                  return true;
+                }
+              });
+              setContentView(w);
+              w.loadUrl("file:///android_asset/index.html");
+            }
+            protected void onActivityResult(int req, int res, Intent data) {
+              if (req == 1 && pick != null) {
+                pick.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+                pick = null;
+              }
+            }
+          }
+          E
+          cat > app/src/main/res/drawable/logo.xml <<'E'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="100" android:viewportHeight="100">
+            <path android:fillColor="#3B24B8" android:pathData="M0,0H100V100H0Z"/>
+            <path android:strokeColor="#FFFFFF" android:strokeWidth="10" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M32,72V28H53A15,15 0,0 1,53 58H32"/>
+            <path android:strokeColor="#35E0A1" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M50,72H74M66,64L74,72L66,80"/>
+          </vector>
+          E
+          cat > app/src/main/assets/index.html <<'E'
+          <!DOCTYPE html>
+          <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <style>
+          *{box-sizing:border-box;margin:0}body{font:16px sans-serif;background:#f3f4fb;color:#171a35}
+          .t{background:#ffe08a;text-align:center;font-size:12px;padding:6px}
+          main{padding:16px}.logo{display:block;margin:10px auto;width:96px}h1,h2{text-align:center;margin:8px 0 14px}
+          input,select,button{font:inherit;width:100%;padding:14px;margin-top:10px;border-radius:12px;border:1px solid #cfd2e8;background:#fff}
+          button{background:#3b24b8;color:#fff;border:0;font-weight:bold}.alt{background:#e7e5fa;color:#3b24b8}
+          .card{background:linear-gradient(135deg,#2a1690,#6a3df0);color:#fff;border-radius:20px;padding:20px}.card b{display:block;font-size:34px;margin-top:6px}
+          .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+          .grid button{background:#fff;color:#171a35;font-size:13px;margin:0;padding:14px 4px;box-shadow:0 2px 6px #0001}.grid span{display:block;font-size:26px}
+          img.cn{width:100%;margin-top:8px;border-radius:10px}li{list-style:none;background:#fff;padding:12px;border-radius:10px;margin-top:8px;font-size:14px}
+          label{display:block;margin-top:12px;font-size:14px}#msg{color:#b3261e;text-align:center;margin-top:12px}
+          </style>
+          <div class="t">TEST MODE: nakli paise. Asli CNIC, PIN ya bank number na dalein.</div>
+          <main><div id="v"></div><p id="msg"></p></main>
+          <script>
+          const $=i=>document.getElementById(i);
+          const LOGO='<svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#2a1690"/><stop offset="1" stop-color="#7a4dff"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#g)"/><path d="M30 78V24h24a18 18 0 0 1 0 36H30" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 76h28M68 66l10 10-10 10" fill="none" stroke="#35e0a1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          let S=null,draft={},otp='',fails=0,until=0;
+          try{S=JSON.parse(localStorage.getItem('pe2'))}catch(e){}
+          const save=()=>localStorage.setItem('pe2',JSON.stringify(S));
+          const say=t=>$('msg').textContent=t;
+          function view(h){$('v').innerHTML=h;say('');scrollTo(0,0)}
+          const inp=(id,ph,type='text',max=30)=>`<input id="${id}" placeholder="${ph}" type="${type}" maxlength="${max}" ${type!='text'?'inputmode="numeric"':''}>`;
+          const btn=(id,t,c='')=>`<button id="${id}" class="${c}">${t}</button>`;
+          const val=i=>$(i).value.trim();
+
+          function welcome(){view(LOGO+'<h1>PayEasy</h1>'+(S?inp('p','4 digit test PIN','password',4)+btn('go','Login')+btn('rs','Account delete karein','alt'):btn('go','Wallet Account banayein')));
+           $('go').onclick=()=>{if(!S)return signup();if(Date.now()<until)return say('30 second intezar karein');
+            if(val('p')===S.pin){fails=0;return home()}if(++fails>=3){fails=0;until=Date.now()+30000}say('Ghalat PIN')};
+           if(S){let a=0;$('rs').onclick=()=>{if(!a++)return say('Pakka? Dobara dabayein');S=null;localStorage.removeItem('pe2');welcome()}}}
+
+          function signup(){view('<h2>Step 1: Mobile number</h2>'+inp('n','Poora naam')+inp('m','03XXXXXXXXX','tel',11)+btn('go','OTP bhejein'));
+           $('go').onclick=()=>{if(!val('n')||!/^03\d{9}$/.test(val('m')))return say('Naam aur sahi number likhein');draft={name:val('n'),mob:val('m')};verify(cnic)}}
+
+          function verify(next){let exp,tries;
+           view('<h2>OTP tasdeeq</h2><div class="card">Test SMS (asli SMS nahi)<b id="code"></b></div>'+inp('o','6 digit OTP','tel',6)+btn('go','Verify')+btn('re','Naya OTP','alt'));
+           const make=()=>{otp=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);exp=Date.now()+60000;tries=0;$('code').textContent=otp};make();
+           $('re').onclick=make;$('go').onclick=()=>{if(Date.now()>exp||tries>=3)return say('OTP khatam, naya OTP lein');if(val('o')!==otp){tries++;return say('Ghalat OTP')}next()}}
+
+          function cnic(){view('<h2>Step 2: CNIC (sample)</h2>'+inp('c','Sample CNIC 00000-0000000-0','text',15)+['f','b'].map(k=>`<label>CNIC ${k=='f'?'front':'back'} (sample tasveer)<input type="file" accept="image/*" id="${k}"></label><img class="cn" id="${k}i" hidden>`).join('')+'<label>Tasveerein sirf screen par dikhti hain. Save ya upload nahi hotin.</label>'+btn('go','Aagay'));
+           ['f','b'].forEach(k=>$(k).onchange=e=>{const x=e.target.files[0];if(x){$(k+'i').src=URL.createObjectURL(x);$(k+'i').hidden=false}});
+           $('go').onclick=()=>{if(!/^\d{5}-\d{7}-\d$/.test(val('c')))return say('Format: 00000-0000000-0');if(!$('f').files[0]||!$('b').files[0])return say('Dono tasveerein chunein');pin()}}
+
+          function pin(){view('<h2>Step 3: PIN banayein</h2>'+inp('a','Naya 4 digit test PIN','password',4)+inp('b2','PIN dobara','password',4)+btn('go','Account banayein'));
+           $('go').onclick=()=>{if(!/^\d{4}$/.test(val('a'))||val('a')!==val('b2'))return say('4 digit PIN dono jagah same likhein');S={...draft,pin:val('a'),bal:10000,tx:[]};save();home()}}
+
+          const nets=['Jazz','Zong','Ufone','Telenor','SCOM'];
+          const packs=['Daily sample - Rs 30','Weekly Data sample - Rs 150','Weekly All-in-One sample - Rs 300','Monthly sample - Rs 1000'];
+          const banks=['Test Bank A','Test Bank B','Test Bank C','Test Islamic Bank','Test Microfinance Bank'];
+          const M=[['➕','Deposit',1,[]],['📤','Send Money',-1,['Receiver number']],['🏦','Bank Transfer',-1,[banks,'Test account / IBAN']],['🏧','Withdraw',-1,['Agent / ATM']],['📱','Mobile Load',-1,[nets,'Mobile number']],['📦','Packages',-1,[nets,packs,'Mobile number']],['🧾','Bills',-1,[['Bijli','Gas','Pani','Internet','PTCL'],'Consumer number']],['🛒','QR / Shop',-1,['Merchant ID']],['🎓','School Fee',-1,['Challan number']],['🚗','Challan',-1,['Challan number']],['❤️','Donation',-1,['Idaray ka naam']],['🎫','Tickets',-1,['Safar ki tafseel']]];
+
+          function home(){view('<div class="card"><span id="who"></span><b id="bal"></b></div><div class="grid">'+M.map((m,i)=>`<button data-i="${i}"><span>${m[0]}</span>${m[1]}</button>`).join('')+'</div>'+btn('out','Logout','alt')+'<h2>History (TEST)</h2><ul id="l"></ul>');
+           $('who').textContent=S.name+' · '+S.mob;$('bal').textContent='Rs '+S.bal.toLocaleString();
+           S.tx.forEach(t=>{const li=document.createElement('li');li.textContent=t;$('l').append(li)});
+           document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>form(M[b.dataset.i]));$('out').onclick=welcome}
+
+          function form([ic,name,sign,f]){const isP=name=='Packages';
+           view(`<h2>${ic} ${name}</h2>`+f.map((x,i)=>Array.isArray(x)?`<select id="x${i}">${x.map(o=>`<option>${o}</option>`).join('')}</select>`:inp('x'+i,x)).join('')+(isP?'':inp('amt','Raqam','number'))+(sign<0?inp('p','Test PIN','password',4):'')+btn('go','Aagay')+btn('bk','Wapis','alt'));
+           $('bk').onclick=home;$('go').onclick=()=>{const v=f.map((_,i)=>val('x'+i));const a=isP?Number(v[1].split('Rs ')[1]):Number(val('amt'));
+            if(v.some(x=>!x)||!Number.isInteger(a)||a<1||a>100000)return say('Sab khanay sahi bharein');
+            if(sign<0&&val('p')!==S.pin)return say('Ghalat PIN');if(sign<0&&a>S.bal)return say('Balance kam hai');
+            const done=()=>{S.bal+=sign*a;S.tx.unshift(`TEST · ${name} · ${v.join(' · ')} · Rs ${a} · ${new Date().toLocaleString()}`);save();home();say('Test transaction mukammal')};
+            sign<0?verify(done):done()}}
+          welcome();
+          </script>
+          E
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: PayEasy-apk, path: app/build/outputs/apk/debug/app-debug.apk}
