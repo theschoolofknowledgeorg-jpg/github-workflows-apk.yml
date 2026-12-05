@@ -1,0 +1,15 @@
+name: PayEasy APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Code banao
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/payeasy/app app/src/main/res/drawable
+          cat > settings.gradle <<'E'
+          pluginManagement {
